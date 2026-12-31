@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from "vue";
-import type { LibraryStats } from "@shared/types/stats";
+import type { LibraryStats, PlayStatsSummary } from "@shared/types/stats";
 import IconLucideMusic from "~icons/lucide/music";
 import IconLucideDisc3 from "~icons/lucide/disc-3";
 import IconLucideUser from "~icons/lucide/user";
@@ -10,6 +10,8 @@ import IconLucideHardDrive from "~icons/lucide/hard-drive";
 const props = defineProps<{
   /** 曲库统计概览 */
   stats: LibraryStats | null;
+  /** 真实累计收听统计（含网易云、流媒体与本地） */
+  playSummary?: PlayStatsSummary | null;
 }>();
 
 const { t } = useI18n();
@@ -45,7 +47,7 @@ const navigateCard = (card: OverviewCard): void => {
  * @returns 小时与分钟
  */
 const formatDurationParts = (ms: number): { hours: number; minutes: number } => {
-  const totalMin = Math.floor(ms / 60000);
+  const totalMin = ms > 0 ? Math.max(1, Math.floor(ms / 60000)) : 0;
   return { hours: Math.floor(totalMin / 60), minutes: totalMin % 60 };
 };
 
@@ -62,7 +64,11 @@ const formatSizeParts = (bytes: number): { value: string; unit: string } => {
 /** 顶部概览卡片 */
 const overviewCards = computed<OverviewCard[]>(() => {
   const stats = props.stats;
-  const duration = stats ? formatDurationParts(stats.totalDurationMs) : null;
+  const totalDurationMs =
+    props.playSummary != null
+      ? props.playSummary.totalListenedMs
+      : (stats?.totalDurationMs ?? null);
+  const duration = totalDurationMs != null ? formatDurationParts(totalDurationMs) : null;
   const size = stats ? formatSizeParts(stats.totalFileSize) : null;
   return [
     {
