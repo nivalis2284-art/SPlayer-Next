@@ -4,6 +4,8 @@ vi.mock("@main/utils/proxy", () => ({ fetchWithProxy: vi.fn() }));
 vi.mock("../core/device", () => ({ getAnonymousToken: () => "", getDeviceId: () => "device" }));
 
 import { NeteaseRequestError } from "../core/response";
+import playlistCreate from "./playlist_create";
+import playlistDescUpdate from "./playlist_desc_update";
 import playlistTracks from "./playlist_tracks";
 import playlistSubscribe from "./playlist_subscribe";
 import albumSub from "./album_sub";
@@ -46,6 +48,37 @@ describe("收藏模块使用公共网页请求配置", () => {
   });
   it("游客不能提交歌单订阅写入", async () => {
     await expect(playlistSubscribe({ id: 1, t: 1 }, request)).rejects.toMatchObject({
+      response: { status: 301 },
+    });
+    expect(request).not.toHaveBeenCalled();
+  });
+  it("新建歌单与更新歌单简介走客户端 eapi 通道且不重试", async () => {
+    await playlistCreate(
+      { name: "我的测试歌单", privacy: 10, client: "web", cookie: { MUSIC_U: "test" } },
+      request,
+    );
+    await playlistDescUpdate(
+      { id: 42, desc: "简介内容", client: "web", cookie: { MUSIC_U: "test" } },
+      request,
+    );
+    expect(request.mock.calls[0][0]).toBe("/api/playlist/create");
+    expect(request.mock.calls[0][1]).toEqual({
+      name: "我的测试歌单",
+      privacy: 10,
+      type: "NORMAL",
+    });
+    expect(request.mock.calls[0][2]).toMatchObject({ crypto: "eapi", retry: false });
+    expect(request.mock.calls[0][2].client).toBeUndefined();
+    expect(request.mock.calls[1][0]).toBe("/api/playlist/desc/update");
+    expect(request.mock.calls[1][1]).toEqual({ id: 42, desc: "简介内容" });
+    expect(request.mock.calls[1][2]).toMatchObject({ crypto: "eapi", retry: false });
+    expect(request.mock.calls[1][2].client).toBeUndefined();
+  });
+  it("游客不能新建歌单或更新歌单简介", async () => {
+    await expect(playlistCreate({ name: "test" }, request)).rejects.toMatchObject({
+      response: { status: 301 },
+    });
+    await expect(playlistDescUpdate({ id: 1, desc: "x" }, request)).rejects.toMatchObject({
       response: { status: 301 },
     });
     expect(request).not.toHaveBeenCalled();
