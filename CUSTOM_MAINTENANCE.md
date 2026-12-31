@@ -6,7 +6,8 @@
 
 ## 1. 仓库与本地安装信息
 
-- **上游仓库**：`origin` → `https://github.com/SPlayer-Dev/SPlayer-Next.git`（默认跟踪 `origin/dev` 或官方 Release tag 如 `v1.x.x`）
+- **上游官方仓库**：`upstream` → `https://github.com/SPlayer-Dev/SPlayer-Next.git`（跟踪 `upstream/dev` 或官方 Release tag 如 `v1.x.x`）
+- **个人 Fork 仓库**：`origin` → `https://github.com/nivalis2284-art/SPlayer-Next.git`
 - **定制分支**：`custom/win11-acrylic-apple-motion`
 - **基线提交**：`d69b83f3`（紧邻官方 `v1.2.2-beta.4`）
 - **用户本地安装路径**：`E:\Music\SPlayer-Next\`
@@ -34,7 +35,7 @@
 
 ## 3. 定制提交清单与冲突处理策略
 
-按时间顺序（`git log --reverse origin/dev..HEAD`）：
+按时间顺序（`git log --reverse upstream/dev..HEAD`）：
 
 | 顺序  | 提交类型与摘要                                                                                                                          | 核心文件                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 上游合并 / 冲突处理指南                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -43,6 +44,7 @@
 | 4     | `feat(stats): 统计页总时长接入全来源真实累计收听时长`                                                                                   | `src/pages/Stats.vue`<br>`src/components/stats/StatsOverview.vue`                                                                                                                                                                                                                                                                                                                                                                                                         | 若上游官方自己把统计页改造成了流媒体收听统计，优先采用官方实现并核对「总时长」是否已接入 `totalListenedMs`；否则保留我方 `playSummary.totalListenedMs` 与 `onActivated` 刷新逻辑。                                                                                                                                                                                                                                                                                              |
 | 5     | `feat(player): 新增网易云单曲相似歌曲无限自动连播`                                                                                      | **独立文件**：`electron/main/apis/netease/modules/simi_song.ts`、`src/core/player/autoplay.ts`、`src/core/player/autoplay.spec.ts`<br>**少量挂接**：`electron/main/apis/netease/{index.ts,modules/index.ts}`、`src/apis/recommend/netease.ts`、`src/stores/status.ts`、`src/core/player/index.ts`、`src/components/list/{QueuePopover.vue,SongList.vue}`、`src/components/player/PlayerBar.vue`、`src/composables/useTrackMenu.ts`、`src/i18n/locales/{zh-CN,en-US}.json` | - 若上游官方原生实现了相似歌曲自动连播，先对比功能后决定是否 drop。<br>- 若 `src/core/player/index.ts` 冲突：只需在 `loadTrack` 成功处、`playFrom`、`playNow`、`nextTrack` 队列末尾、`removeFromQueue` 重新挂入 `autoplay` / `refillSimilarAutoplay` 钩子即可，不要覆盖上游对播放引擎的修复。<br>- 若 `zh-CN.json` / `en-US.json` 冲突：保留双方 key，确保包含 `settings.appearanceStyle.{mica,acrylic}`、`player.similarAutoplay.*`、`songList.context.similarAutoplay`。      |
 | 6     | `docs(custom): 新增上游合并维护说明与本地热更新脚本`                                                                                    | `CUSTOM_MAINTENANCE.md`<br>`scripts/patch-local-asar.ts`                                                                                                                                                                                                                                                                                                                                                                                                                  | 独立新增文件，无冲突，始终保留。                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 7     | `feat(mcp): 新增网易云歌单整理 MCP 工具集`                                                                                              | **独立文件**：`electron/main/services/mcp/neteasePlaylistTools.ts`、`electron/main/services/mcp/neteasePlaylistTools.spec.ts`<br>**少量挂接**：`electron/main/services/mcp/server.ts`（+2 行）                                                                                                                                                                                                                                                                            | 几乎零冲突；若上游未来在 `server.ts` 新增原生网易云歌单工具，核对同名工具避免重复注册即可。                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ---
 
@@ -53,9 +55,9 @@
 ### Step 1：拉取上游并确认目标版本
 
 ```powershell
-git fetch origin --tags
-# 推荐以用户本地刚安装好的官方版本 tag（如 v1.2.3）或最新 origin/dev 为目标
-git log --oneline HEAD..origin/dev
+git fetch upstream --tags
+# 推荐以用户本地刚安装好的官方版本 tag（如 v1.2.3）或最新 upstream/dev 为目标
+git log --oneline HEAD..upstream/dev
 ```
 
 - **安全备份**：变基前先打一个备份分支，出问题可秒回滚：
@@ -67,9 +69,11 @@ git log --oneline HEAD..origin/dev
 
 ```powershell
 # 若同步到开发分支：
-git rebase origin/dev
+git rebase upstream/dev
 # 若同步到与本地安装包完全一致的官方 tag（热更新最安全）：
 # git rebase v1.x.x
+# 校验通过后同步推送回个人 Fork：
+# git push --force-with-lease origin custom/win11-acrylic-apple-motion
 ```
 
 - 按上表第 3 节规则逐一解决冲突；若上游已原生修复 `playlist_create` / `playlist_desc_update` 的 403，执行 `git rebase --skip` 跳过提交 1。
@@ -85,7 +89,7 @@ git rebase origin/dev
 corepack pnpm install
 corepack pnpm run typecheck:node
 corepack pnpm run typecheck:web
-corepack pnpm exec eslint electron/main/window/main.ts electron/main/ipc/theme.ts electron/preload/index.ts electron/preload/index.d.ts electron/main/apis/netease/modules/simi_song.ts src/stores/theme.ts src/stores/status.ts src/pages/Stats.vue src/components/stats/StatsOverview.vue src/layouts/MainLayout.vue src/components/player/TrackInfo.vue src/components/list/QueuePopover.vue src/composables/useTrackMenu.ts src/apis/recommend/netease.ts src/core/player/autoplay.ts src/core/player/autoplay.spec.ts src/core/player/index.ts
+corepack pnpm exec eslint electron/main/window/main.ts electron/main/ipc/theme.ts electron/preload/index.ts electron/preload/index.d.ts electron/main/apis/netease/modules/simi_song.ts electron/main/services/mcp/server.ts electron/main/services/mcp/neteasePlaylistTools.ts electron/main/services/mcp/neteasePlaylistTools.spec.ts src/stores/theme.ts src/stores/status.ts src/pages/Stats.vue src/components/stats/StatsOverview.vue src/layouts/MainLayout.vue src/components/player/TrackInfo.vue src/components/list/QueuePopover.vue src/composables/useTrackMenu.ts src/apis/recommend/netease.ts src/core/player/autoplay.ts src/core/player/autoplay.spec.ts src/core/player/index.ts
 corepack pnpm run test:node
 corepack pnpm run test:web
 ```

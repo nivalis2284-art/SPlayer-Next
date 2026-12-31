@@ -256,18 +256,32 @@ const verifyTree = (node: AsarNode, prefix = ""): void => {
 };
 verifyTree(verified.header);
 
-const mainEntry = verified.header.files?.out?.files?.main?.files?.["index.js"];
-if (!mainEntry) throw new Error("新 app.asar 缺少 out/main/index.js");
-const mainJs = readAsarText(verified, mainEntry);
+const collectTextByExt = (node: AsarNode | undefined, ext: string): string => {
+  if (!node?.files) return "";
+  let combined = "";
+  for (const [name, child] of Object.entries(node.files)) {
+    if (child.files) {
+      combined += collectTextByExt(child, ext);
+    } else if (!child.unpacked && !child.link && name.endsWith(ext)) {
+      combined += "\n" + readAsarText(verified, child);
+    }
+  }
+  return combined;
+};
+
+const mainJs = collectTextByExt(verified.header.files?.out?.files?.main, ".js");
+if (!mainJs) throw new Error("新 app.asar 缺少 out/main/*.js");
 const hasMaterial =
   mainJs.includes("setBackgroundMaterial") &&
   mainJs.includes("tabbed") &&
   mainJs.includes("acrylic");
 const hasThemeSync = mainJs.includes("theme:setNativeSource") && mainJs.includes(CUSTOM_MARKER);
 const hasSimiSong = mainJs.includes("/api/v1/discovery/simiSong");
-if (!hasMaterial || !hasThemeSync || !hasSimiSong) {
+const hasMcpPlaylist =
+  mainJs.includes("netease_list_playlists") && mainJs.includes("netease_add_tracks_to_playlist");
+if (!hasMaterial || !hasThemeSync || !hasSimiSong || !hasMcpPlaylist) {
   throw new Error(
-    `定制符号缺失: material=${hasMaterial}, themeSync=${hasThemeSync}, simiSong=${hasSimiSong}`,
+    `定制符号缺失: material=${hasMaterial}, themeSync=${hasThemeSync}, simiSong=${hasSimiSong}, mcpPlaylist=${hasMcpPlaylist}`,
   );
 }
 

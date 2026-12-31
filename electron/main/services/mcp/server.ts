@@ -5,6 +5,7 @@ import { playerControl } from "@main/services/playerControl";
 import * as nowPlaying from "@main/services/nowPlaying";
 import { getAlbumList, getArtistList, getRandomTracks, getTrackCount } from "@main/database";
 import { createMcpEndpoint as createHttpEndpoint, type McpEndpoint } from "./endpoint";
+import { registerNeteasePlaylistTools } from "./neteasePlaylistTools";
 import {
   searchOnline,
   searchLibrary,
@@ -282,6 +283,8 @@ const createServer = (): McpServer => {
       ],
     }),
   );
+
+  registerNeteasePlaylistTools(server);
 
   return server;
 };
