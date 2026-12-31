@@ -4,7 +4,7 @@ import { useMediaStore } from "@/stores/media";
 import { useSettingsStore } from "@/stores/settings";
 import { navigateToArtist } from "@/utils/navigate";
 import { getValidArtists } from "@shared/utils/track";
-import { setPlayerExpanded } from "@/services/playerTransition";
+import { setPlayerExpanded, playerTransitionActive } from "@/services/playerTransition";
 
 withDefaults(
   defineProps<{
@@ -37,7 +37,14 @@ const isArtistLinkable = (artist: Artist): boolean => {
       :class="compact ? 'size-10 shadow-sm' : 'size-14'"
       @click="setPlayerExpanded(true)"
     >
-      <SImg :src="media.track?.cover" class="size-full rounded-lg" data-player-cover="bar" />
+      <Transition :name="playerTransitionActive ? '' : 'apple-cover-swap'" mode="out-in">
+        <SImg
+          :key="media.track?.id ?? 'empty'"
+          :src="media.track?.cover"
+          class="size-full rounded-lg"
+          data-player-cover="bar"
+        />
+      </Transition>
       <div
         data-player-cover-overlay
         class="absolute inset-0 z-10 flex items-center justify-center bg-black/0 group-hover:bg-black/40 transition-colors duration-200"

@@ -5,7 +5,7 @@ export type ThemeMode = "light" | "dark" | "system";
 export type ThemeSource = "default" | "custom" | "cover" | "solid";
 
 /** 背景层外观风格 */
-export type AppearanceStyle = "solid" | "image";
+export type AppearanceStyle = "solid" | "image" | "mica" | "acrylic";
 
 /** 图片背景配置 */
 export interface ImageBackgroundConfig {

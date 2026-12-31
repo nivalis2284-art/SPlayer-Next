@@ -12,6 +12,7 @@ export {
   showReadyMainWindow,
   setTaskbarProgress,
   applyMainWindowZoom,
+  applyMainWindowMaterial,
   minimizeMainWindow,
   toggleMaximizeMainWindow,
   isMainWindowMaximized,

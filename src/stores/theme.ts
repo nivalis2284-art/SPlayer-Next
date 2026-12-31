@@ -83,6 +83,11 @@ export const useThemeStore = defineStore(
       applyThemeToDOM(palette, coverColor.value, isDark.value);
       document.documentElement.dataset.appearanceStyle = effectiveStyle.value;
       window.api?.theme?.setNativeSource?.(mode.value);
+      const windowMaterial =
+        effectiveStyle.value === "mica" || effectiveStyle.value === "acrylic"
+          ? effectiveStyle.value
+          : "none";
+      window.api?.theme?.setWindowMaterial?.(windowMaterial, isDark.value);
     };
 
     /** 循环切换主题模式 */

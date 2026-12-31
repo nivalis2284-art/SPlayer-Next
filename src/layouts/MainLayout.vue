@@ -76,13 +76,50 @@ const cachedViews = [
 const mainContainerRef = shallowRef<HTMLElement | null>(null);
 const { getSavedScrollTop, saveScrollTop } = useRouteScrollMemory("layout");
 
-// 路由离开前记录滚动位置
+/** 侧边栏主导航顺序，用于计算切页空间方向 */
+const SIDEBAR_ROUTE_ORDER = [
+  "/",
+  "/library",
+  "/artists/local",
+  "/albums/local",
+  "/folders",
+  "/stats",
+  "/liked",
+  "/favorites",
+  "/cloud",
+  "/streaming",
+  "/history",
+  "/download",
+];
+const routeDirection = ref<"forward" | "backward" | "down" | "up">("down");
+let lastHistoryPos = Number(window.history.state?.position ?? 0);
+
+// 路由离开前记录滚动位置，并计算切页方向（前进/返回/侧栏上下）
 watch(
   () => route.fullPath,
-  (_newPath, oldPath) => {
+  (newPath, oldPath) => {
     if (oldPath && mainContainerRef.value) {
       saveScrollTop(oldPath, mainContainerRef.value.scrollTop);
     }
+    const currentPos = Number(window.history.state?.position ?? lastHistoryPos);
+    const oldBase = oldPath?.split("?")[0] ?? "";
+    const newBase = newPath.split("?")[0] ?? "";
+    const oldIdx = SIDEBAR_ROUTE_ORDER.indexOf(oldBase);
+    const newIdx = SIDEBAR_ROUTE_ORDER.indexOf(newBase);
+    if (currentPos < lastHistoryPos) {
+      routeDirection.value = "backward";
+    } else if (oldIdx !== -1 && newIdx !== -1 && oldIdx !== newIdx) {
+      routeDirection.value = newIdx > oldIdx ? "down" : "up";
+    } else if (
+      newBase.startsWith("/collection/") ||
+      newBase.startsWith("/artist/") ||
+      newBase.startsWith("/search")
+    ) {
+      routeDirection.value = "forward";
+    } else {
+      routeDirection.value = "down";
+    }
+    lastHistoryPos = currentPos;
   },
 );
 
@@ -180,6 +217,7 @@ const playerBarInnerClass = computed(() => {
       <!-- 主内容区 -->
       <main
         ref="mainContainerRef"
+        :data-route-dir="routeDirection"
         class="flex-1 overflow-y-auto overflow-x-hidden"
         :class="{ '[scrollbar-gutter:stable]': route.name === 'home' || route.name === 'stats' }"
       >

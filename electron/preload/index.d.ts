@@ -97,6 +97,7 @@ declare global {
         pickBackgroundImage: () => Promise<string | null>;
         clearBackgroundImages: () => Promise<void>;
         setNativeSource: (source: "light" | "dark" | "system") => void;
+        setWindowMaterial: (material: "none" | "mica" | "acrylic", isDark: boolean) => void;
       };
       cache: {
         getStats: () => Promise<{ id: string; kind: "file" | "db"; path: string; size: number }[]>;

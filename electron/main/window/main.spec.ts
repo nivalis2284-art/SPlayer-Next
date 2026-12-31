@@ -153,22 +153,32 @@ describe("主窗口启动交接", () => {
     expect(mocks.main.show).not.toHaveBeenCalled();
   });
 
-  it("Windows 11 22H2+ 主窗口启用原生 Acrylic 材质与透明底色", async () => {
+  it("Windows 11 22H2+ 支持动态切换主窗口材质与不透明纯色回退", async () => {
+    mocks.main.setBackgroundMaterial = vi.fn();
+    mocks.main.setBackgroundColor = vi.fn();
     const service = await import("./main");
     service.createMainWindow();
-    const options = mocks.createWindow.mock.calls.at(-1)?.[0];
     const winBuild =
       process.platform === "win32" ? Number((await import("os")).release().split(".")[2] ?? 0) : 0;
+
+    service.applyMainWindowMaterial("mica", true);
     if (winBuild >= 22621) {
-      expect(options).toEqual(
-        expect.objectContaining({
-          backgroundColor: "#00000000",
-          backgroundMaterial: "acrylic",
-        }),
-      );
+      expect(mocks.main.setBackgroundColor).toHaveBeenCalledWith("#00000000");
+      expect(mocks.main.setBackgroundMaterial).toHaveBeenCalledWith("tabbed");
     } else {
-      expect(options).not.toHaveProperty("backgroundMaterial");
+      expect(mocks.main.setBackgroundColor).toHaveBeenCalledWith("#101014");
     }
+
+    service.applyMainWindowMaterial("acrylic", false);
+    if (winBuild >= 22621) {
+      expect(mocks.main.setBackgroundMaterial).toHaveBeenCalledWith("acrylic");
+    }
+
+    service.applyMainWindowMaterial("none", false);
+    if (winBuild >= 22621) {
+      expect(mocks.main.setBackgroundMaterial).toHaveBeenCalledWith("none");
+    }
+    expect(mocks.main.setBackgroundColor).toHaveBeenLastCalledWith("#f6f6f6");
   });
 });
 

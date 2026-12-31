@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { getBackgroundsDir } from "@main/utils/config";
 import { toCacheUrl } from "@main/utils/protocol";
 import { systemLog } from "@main/utils/logger";
+import { applyMainWindowMaterial } from "@main/window";
 
 /** 允许的图片扩展名 */
 const allowedExt = new Set([".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"]);
@@ -67,11 +68,23 @@ export const registerThemeIpc = (): void => {
   });
 
   /**
-   * 同步 Electron 原生窗口明暗来源，使 Win11 Acrylic 材质匹配应用内浅色/深色主题
+   * 同步 Electron 原生窗口明暗来源，使 Win11 材质匹配应用内浅色/深色主题
    */
   ipcMain.on("theme:setNativeSource", (_event, source: unknown): void => {
     if (source === "light" || source === "dark" || source === "system") {
       nativeTheme.themeSource = source;
+    }
+  });
+
+  /**
+   * 同步主窗口背景材质（none / mica / acrylic）
+   */
+  ipcMain.on("theme:setWindowMaterial", (_event, material: unknown, isDark: unknown): void => {
+    if (
+      (material === "none" || material === "mica" || material === "acrylic") &&
+      typeof isDark === "boolean"
+    ) {
+      applyMainWindowMaterial(material, isDark);
     }
   });
 };

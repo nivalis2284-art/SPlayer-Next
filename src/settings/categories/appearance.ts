@@ -70,6 +70,8 @@ const appearanceCategory: SettingCategory = {
           options: [
             { value: "solid", labelKey: "settings.appearanceStyle.solid" },
             { value: "image", labelKey: "settings.appearanceStyle.image" },
+            { value: "mica", labelKey: "settings.appearanceStyle.mica" },
+            { value: "acrylic", labelKey: "settings.appearanceStyle.acrylic" },
           ],
           defaultValue: "solid",
           childrenCondition: () => useThemeStore().appearanceStyle === "image",

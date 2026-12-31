@@ -25,6 +25,9 @@ let mainWindow: BrowserWindow | null = null;
 let firstPaint: Promise<void> = Promise.resolve();
 let startupShown = false;
 
+const isWin11BackdropSupported = (): boolean =>
+  process.platform === "win32" && Number(release().split(".")[2] ?? 0) >= 22621;
+
 /**
  * 创建主窗口
  */
@@ -34,8 +37,6 @@ export const createMainWindow = (): BrowserWindow => {
   const legacyState = remember ? store.get("windowStates.main") : undefined;
 
   const borderlessWindow = store.get("system.borderlessWindow") ?? true;
-  const winBuild = process.platform === "win32" ? Number(release().split(".")[2] ?? 0) : 0;
-  const useWin11Acrylic = winBuild >= 22621;
 
   mainWindow = createWindow({
     width: legacyState?.width ?? 1280,
@@ -45,9 +46,6 @@ export const createMainWindow = (): BrowserWindow => {
     // 位置、尺寸与最大化状态
     ...(remember ? { name: "main-window", windowStatePersistence: true } : {}),
     frame: !borderlessWindow,
-    ...(useWin11Acrylic
-      ? { backgroundColor: "#00000000", backgroundMaterial: "acrylic" as const }
-      : {}),
     webPreferences: {
       partition: MAIN_PARTITION,
       webgl: true,
@@ -240,6 +238,26 @@ export const applyMainWindowZoom = (): void => {
   const percent = store.get("system.uiZoom") ?? 100;
   const factor = Math.max(0.5, Math.min(2, percent / 100));
   win.webContents.setZoomFactor(factor);
+};
+
+/**
+ * 动态切换主窗口底层材质（纯色/图片时完全不透明，Win11 云母/毛玻璃时启用 DWM 材质）
+ */
+export const applyMainWindowMaterial = (
+  material: "none" | "mica" | "acrylic",
+  isDark: boolean,
+): void => {
+  const win = getMainWindow();
+  if (!win) return;
+  const solidBg = isDark ? "#101014" : "#f6f6f6";
+  if (!isWin11BackdropSupported() || material === "none") {
+    if (isWin11BackdropSupported()) win.setBackgroundMaterial("none");
+    win.setBackgroundColor(solidBg);
+    return;
+  }
+  win.setBackgroundColor("#00000000");
+  // tabbed 为 Win11 Mica Alt，仅采样系统桌面壁纸而不穿透底层窗口
+  win.setBackgroundMaterial(material === "mica" ? "tabbed" : "acrylic");
 };
 
 /**
