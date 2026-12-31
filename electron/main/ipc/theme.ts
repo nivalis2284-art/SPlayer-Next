@@ -1,4 +1,4 @@
-import { dialog, ipcMain } from "electron";
+import { dialog, ipcMain, nativeTheme } from "electron";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -63,6 +63,15 @@ export const registerThemeIpc = (): void => {
       await fs.rm(getBackgroundsDir(), { recursive: true, force: true });
     } catch (err) {
       systemLog.error("[theme] clearBackgroundImages failed", err);
+    }
+  });
+
+  /**
+   * 同步 Electron 原生窗口明暗来源，使 Win11 Acrylic 材质匹配应用内浅色/深色主题
+   */
+  ipcMain.on("theme:setNativeSource", (_event, source: unknown): void => {
+    if (source === "light" || source === "dark" || source === "system") {
+      nativeTheme.themeSource = source;
     }
   });
 };

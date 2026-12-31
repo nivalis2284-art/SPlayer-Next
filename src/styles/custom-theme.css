@@ -1,0 +1,802 @@
+/* ============================================================================
+ * SPlayer-Next Custom Overlay: Win11 Native Acrylic + Apple Motion Choreography
+ *
+ * Isolation guarantee:
+ * - Strictly scoped to main window (.player-shell), bottom player bar (#app footer),
+ *   and main-page overlays (:not(.text-cover)).
+ * - Fullscreen player (.player-panel) and its cover-themed overlays are untouched.
+ * ============================================================================ */
+
+:root {
+  /* ---- Apple-inspired physics spring & fluid motion curves ---- */
+  /* Fast tactile press-in (instant fingertip response) */
+  --apple-ease-press: cubic-bezier(0.2, 0, 0, 1);
+  /* Crisp exit (Apple HIG: entrances breathe, exits leave cleanly) */
+  --apple-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* Critical-damped fluid deceleration (page routes, sidebars, shared covers) */
+  --apple-ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Second-order spring: snappy (stiffness=380, damping=29, zeta=0.744, peak=1.030) */
+  --apple-spring-snappy: linear(
+    0,
+    0.049,
+    0.1645,
+    0.3095,
+    0.4592,
+    0.5982,
+    0.7182,
+    0.8159,
+    0.8914,
+    0.9466,
+    0.9847,
+    1.009,
+    1.0228,
+    1.0291,
+    1.0302,
+    1.0282,
+    1.0244,
+    1.0199,
+    1.0154,
+    1.0113,
+    1.0078,
+    1.005,
+    1.0029,
+    1.0013,
+    1
+  );
+  /* Second-order spring: smooth (stiffness=270, damping=28, zeta=0.852, peak=1.006) */
+  --apple-spring-smooth: linear(
+    0,
+    0.0448,
+    0.1487,
+    0.2778,
+    0.4107,
+    0.5349,
+    0.644,
+    0.7355,
+    0.8094,
+    0.8673,
+    0.9112,
+    0.9436,
+    0.9667,
+    0.9826,
+    0.9931,
+    0.9997,
+    1.0035,
+    1.0054,
+    1.006,
+    1.0059,
+    1.0053,
+    1.0046,
+    1.0038,
+    1.003,
+    1
+  );
+  /* Second-order spring: bouncy micro-delight (stiffness=360, damping=24, zeta=0.632, peak=1.077) */
+  --apple-spring-bouncy: linear(
+    0,
+    0.0568,
+    0.1921,
+    0.3625,
+    0.5372,
+    0.6961,
+    0.8284,
+    0.9298,
+    1.0011,
+    1.046,
+    1.0694,
+    1.0768,
+    1.0734,
+    1.0635,
+    1.0506,
+    1.0371,
+    1.0247,
+    1.0143,
+    1.0062,
+    1.0004,
+    0.9968,
+    0.9948,
+    0.9941,
+    0.9943,
+    0.995,
+    0.996,
+    1
+  );
+
+  /* ---- Layered Win11 Acrylic + Apple Vibrancy surface tokens (Light) ---- */
+  --glass-canvas-bg: rgb(var(--s-surface) / 0.56);
+  --glass-sidebar-bg: rgb(var(--s-surface-panel) / 0.54);
+  --glass-card-bg: rgb(var(--s-surface-panel) / 0.62);
+  --glass-card-hover-bg: rgb(var(--s-surface-panel) / 0.8);
+  --glass-footer-bg: rgb(var(--s-surface-panel) / 0.72);
+  --glass-overlay-bg: rgb(var(--s-surface-alt) / 0.78);
+  --glass-popover-bg: rgb(var(--s-surface-bright) / 0.82);
+  --glass-rim: rgb(255 255 255 / 0.68);
+  --glass-border: rgb(var(--s-on-surface) / 0.08);
+  --glass-border-hover: rgb(var(--s-primary) / 0.28);
+  --glass-shadow-sm:
+    0 2px 8px -2px rgb(0 0 0 / 0.05), 0 1px 2px rgb(0 0 0 / 0.04), inset 0 1px 0 var(--glass-rim);
+  --glass-shadow-md:
+    0 12px 30px -8px rgb(0 0 0 / 0.11), 0 4px 10px -3px rgb(0 0 0 / 0.05),
+    inset 0 1px 0 var(--glass-rim);
+  --glass-shadow-lg:
+    0 24px 60px -12px rgb(0 0 0 / 0.2), 0 8px 20px -6px rgb(0 0 0 / 0.08),
+    inset 0 1px 0 var(--glass-rim);
+}
+
+html.dark {
+  /* ---- Layered Win11 Acrylic + Apple Vibrancy surface tokens (Dark) ---- */
+  --glass-canvas-bg: rgb(var(--s-surface) / 0.52);
+  --glass-sidebar-bg: rgb(var(--s-surface-panel) / 0.44);
+  --glass-card-bg: rgb(var(--s-surface-panel) / 0.48);
+  --glass-card-hover-bg: rgb(var(--s-surface-panel) / 0.68);
+  --glass-footer-bg: rgb(var(--s-surface-panel) / 0.66);
+  --glass-overlay-bg: rgb(var(--s-surface-panel) / 0.76);
+  --glass-popover-bg: rgb(var(--s-surface-alt) / 0.8);
+  --glass-rim: rgb(255 255 255 / 0.1);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --glass-border-hover: rgb(var(--s-primary) / 0.36);
+  --glass-shadow-sm:
+    0 2px 10px -2px rgb(0 0 0 / 0.26), 0 1px 2px rgb(0 0 0 / 0.18), inset 0 1px 0 var(--glass-rim);
+  --glass-shadow-md:
+    0 14px 36px -8px rgb(0 0 0 / 0.42), 0 4px 12px -3px rgb(0 0 0 / 0.24),
+    inset 0 1px 0 var(--glass-rim);
+  --glass-shadow-lg:
+    0 28px 68px -12px rgb(0 0 0 / 0.58), 0 10px 24px -6px rgb(0 0 0 / 0.34),
+    inset 0 1px 0 var(--glass-rim);
+}
+
+/* ============================================================================
+ * 1. Win11 Native Acrylic Material & Layered Glass Surfaces (Main Page Only)
+ * ============================================================================ */
+
+/* Let native DWM Acrylic shine through root when not using a custom image wallpaper */
+html:not([data-appearance-style="image"]):not([data-reduced-motion]),
+html:not([data-appearance-style="image"]):not([data-reduced-motion]) body {
+  background-color: transparent;
+}
+
+html:not([data-appearance-style="image"]):not([data-reduced-motion]) .player-shell.bg-app {
+  background-color: var(--glass-canvas-bg);
+  background-image: radial-gradient(
+    120% 85% at 15% 0%,
+    rgb(var(--s-primary) / 0.055) 0%,
+    transparent 55%
+  );
+}
+
+/* Sidebar: distinct vibrancy depth layer + soft inner specular edge */
+html:not([data-appearance-style="image"]):not([data-reduced-motion]) .player-shell > aside {
+  background-color: var(--glass-sidebar-bg);
+  border-color: var(--glass-border);
+  box-shadow:
+    inset -1px 0 0 var(--glass-rim),
+    4px 0 24px -12px rgb(0 0 0 / 0.08);
+}
+
+html:not([data-appearance-style="image"]):not([data-reduced-motion])
+  .player-shell
+  > aside.rounded-xl {
+  backdrop-filter: blur(22px) saturate(1.55);
+  box-shadow: var(--glass-shadow-md);
+}
+
+/* Top header search input: sleek frosted pill/rounded surface with focus spring glow */
+.player-shell header input,
+.player-shell header .bg-field {
+  transition:
+    background-color 260ms var(--apple-ease-fluid),
+    border-color 260ms var(--apple-ease-fluid),
+    box-shadow 360ms var(--apple-spring-smooth),
+    transform 360ms var(--apple-spring-snappy);
+}
+
+html:not([data-appearance-style="image"]):not([data-reduced-motion])
+  .player-shell
+  header
+  .bg-field {
+  background-color: var(--glass-card-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow-sm);
+}
+
+.player-shell header .bg-field:focus-within {
+  box-shadow:
+    0 0 0 3px rgb(var(--s-primary) / 0.16),
+    var(--glass-shadow-md);
+}
+
+/* Content cards inside main view: elevated glass material */
+html:not([data-appearance-style="image"]):not([data-reduced-motion])
+  .player-shell
+  main
+  .bg-surface-panel:not([data-song-item]) {
+  background-color: var(--glass-card-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow-sm);
+}
+
+/* Comfortable SongList cards: lightweight translucent glass without heavy backdrop-filter */
+html:not([data-appearance-style="image"]):not([data-reduced-motion])
+  .player-shell
+  main
+  [data-song-item].bg-surface-panel {
+  background-color: var(--glass-card-bg);
+  border-color: var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-rim);
+}
+
+/* Sticky disc headers inside virtual song list */
+html:not([data-appearance-style="image"]):not([data-reduced-motion]) .player-shell main .bg-app {
+  background-color: rgb(var(--s-surface) / 0.72);
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+
+/* Bottom player bar: Apple liquid frosted glass bar (both docked and floating) */
+html:not([data-reduced-motion]) #app footer.bg-surface-panel,
+html:not([data-reduced-motion]) #app footer.glass-panel {
+  background-color: var(--glass-footer-bg);
+  backdrop-filter: blur(28px) saturate(1.85);
+  border-color: var(--glass-border);
+  box-shadow:
+    0 -8px 32px -12px rgb(0 0 0 / 0.12),
+    inset 0 1px 0 var(--glass-rim);
+}
+
+html:not([data-reduced-motion]) #app footer.glass-panel.rounded-full {
+  box-shadow: var(--glass-shadow-lg);
+}
+
+/* Main-page dialogs, settings, popovers, dropdown & context menus (strictly excluding fullscreen cover overlays) */
+html:not([data-reduced-motion]) [data-dialog-overlay] {
+  backdrop-filter: blur(8px) saturate(1.15);
+}
+
+html:not([data-reduced-motion]) [data-dialog-content]:not(.text-cover) {
+  background-color: var(--glass-overlay-bg);
+  backdrop-filter: blur(32px) saturate(1.8);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow-lg);
+}
+
+html:not([data-reduced-motion]) [data-dialog-content]:not(.text-cover) .bg-surface-panel {
+  background-color: var(--glass-card-bg);
+}
+
+html:not([data-reduced-motion]) [data-dialog-content]:not(.text-cover) .bg-surface {
+  background-color: rgb(var(--s-surface) / 0.42);
+}
+
+/* Main-page Toasts & Drawers: cohesive frosted vibrancy */
+html:not([data-reduced-motion]) .fixed.bottom-24.z-999 .bg-surface-bright {
+  background-color: var(--glass-popover-bg);
+  backdrop-filter: blur(24px) saturate(1.8);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow-md);
+}
+
+html:not([data-reduced-motion]) [role="dialog"].bg-surface-bright:not(.text-cover) {
+  background-color: var(--glass-overlay-bg);
+  backdrop-filter: blur(30px) saturate(1.8);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow-lg);
+}
+
+html:not([data-reduced-motion])
+  :is(
+    [role="menu"],
+    [role="dialog"][data-side],
+    [data-reka-popper-content-wrapper] > div
+  ).bg-surface-bright:not(.text-cover) {
+  background-color: var(--glass-popover-bg);
+  backdrop-filter: blur(26px) saturate(1.8);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-md);
+}
+
+/* ============================================================================
+ * 2. Apple-Style Spring & Fluid Motion Choreography (Main Page Only)
+ * ============================================================================ */
+
+/* --- 2.1 Tactile Buttons: 85ms instant press -> 420ms real spring rebound --- */
+html:not([data-reduced-motion])
+  :is(.player-shell, #app footer, [data-dialog-content]:not(.text-cover))
+  .s-button {
+  transition:
+    transform 420ms var(--apple-spring-snappy),
+    color 200ms var(--apple-ease-fluid),
+    background-color 220ms var(--apple-ease-fluid),
+    border-color 220ms var(--apple-ease-fluid),
+    box-shadow 300ms var(--apple-ease-fluid),
+    opacity 200ms ease;
+}
+
+html:not([data-reduced-motion])
+  :is(.player-shell, #app footer, [data-dialog-content]:not(.text-cover))
+  .s-button:not(:disabled):hover {
+  transform: translateY(-0.5px);
+}
+
+html:not([data-reduced-motion])
+  :is(.player-shell, #app footer, [data-dialog-content]:not(.text-cover))
+  .s-button:not(:disabled):active {
+  transition-duration: 85ms, 120ms, 120ms, 120ms, 120ms, 120ms;
+  transition-timing-function: var(--apple-ease-press);
+  transform: scale(0.94);
+}
+
+html:not([data-reduced-motion])
+  :is(.player-shell, #app footer, [data-dialog-content]:not(.text-cover))
+  .s-button.rounded-full:not(:disabled):active {
+  transform: scale(0.91);
+}
+
+/* --- 2.2 Sidebar Layout & Navigation Items --- */
+html:not([data-reduced-motion]) .player-shell > aside {
+  transition:
+    width 460ms var(--apple-ease-fluid),
+    margin 460ms var(--apple-ease-fluid),
+    background-color 300ms var(--apple-ease-fluid),
+    box-shadow 300ms var(--apple-ease-fluid);
+}
+
+html:not([data-reduced-motion]) .player-shell > aside [data-menu-key] {
+  transition:
+    transform 400ms var(--apple-spring-snappy),
+    background-color 240ms var(--apple-ease-fluid),
+    color 220ms var(--apple-ease-fluid),
+    box-shadow 260ms var(--apple-ease-fluid),
+    height 340ms var(--apple-ease-fluid),
+    padding 340ms var(--apple-ease-fluid);
+}
+
+html:not([data-reduced-motion]) .player-shell > aside [data-menu-key]:hover {
+  background-color: rgb(var(--s-on-surface) / 0.065);
+}
+
+html:not([data-reduced-motion]) .player-shell > aside [data-menu-key]:active {
+  transition-duration: 85ms, 150ms, 150ms, 150ms, 340ms, 340ms;
+  transition-timing-function: var(--apple-ease-press);
+  transform: scale(0.975);
+}
+
+html:not([data-reduced-motion]) .player-shell > aside [data-menu-key] > svg,
+html:not([data-reduced-motion]) .player-shell > aside [data-menu-key] > img {
+  transition:
+    transform 420ms var(--apple-spring-snappy),
+    width 360ms var(--apple-ease-fluid),
+    height 360ms var(--apple-ease-fluid);
+}
+
+html:not([data-reduced-motion]) .player-shell > aside [data-menu-key]:hover > svg,
+html:not([data-reduced-motion]) .player-shell > aside [data-menu-key]:hover > img {
+  transform: scale(1.07);
+}
+
+/* Active sidebar pill indicator: Apple bouncy vertical grow on enter, crisp exit */
+html:not([data-reduced-motion]) .player-shell > aside [data-menu-key] > span.bg-primary {
+  transform-origin: center;
+}
+
+html:not([data-reduced-motion])
+  .player-shell
+  > aside
+  [data-menu-key]
+  > span.bg-primary.fade-enter-active {
+  transition:
+    opacity 220ms var(--apple-ease-fluid),
+    transform 420ms var(--apple-spring-bouncy);
+}
+
+html:not([data-reduced-motion])
+  .player-shell
+  > aside
+  [data-menu-key]
+  > span.bg-primary.fade-enter-from {
+  opacity: 0;
+  transform: scaleY(0.25);
+}
+
+html:not([data-reduced-motion])
+  .player-shell
+  > aside
+  [data-menu-key]
+  > span.bg-primary.fade-leave-active {
+  transition:
+    opacity 110ms var(--apple-ease-exit),
+    transform 110ms var(--apple-ease-exit);
+}
+
+html:not([data-reduced-motion])
+  .player-shell
+  > aside
+  [data-menu-key]
+  > span.bg-primary.fade-leave-to {
+  opacity: 0;
+  transform: scaleY(0.35);
+}
+
+/* --- 2.3 Cover Cards & Hoverable SCard: Mass-Proportional Lift + Staggered Action --- */
+html:not([data-reduced-motion]) .player-shell main .group.rounded-xl.cursor-pointer,
+html:not([data-reduced-motion]) .player-shell main .cursor-pointer[class*="hover:shadow-md"] {
+  transition:
+    transform 460ms var(--apple-spring-smooth),
+    background-color 260ms var(--apple-ease-fluid),
+    border-color 260ms var(--apple-ease-fluid),
+    box-shadow 420ms var(--apple-ease-fluid);
+}
+
+html:not([data-reduced-motion]) .player-shell main .group.rounded-xl.cursor-pointer:hover,
+html:not([data-reduced-motion]) .player-shell main .cursor-pointer[class*="hover:shadow-md"]:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--glass-shadow-md);
+  border-color: var(--glass-border-hover);
+}
+
+html:not([data-reduced-motion]) .player-shell main .cursor-pointer[class*="hover:shadow-md"]:hover {
+  background-color: var(--glass-card-hover-bg);
+}
+
+html:not([data-reduced-motion]) .player-shell main .group.rounded-xl.cursor-pointer:active,
+html:not([data-reduced-motion])
+  .player-shell
+  main
+  .cursor-pointer[class*="hover:shadow-md"]:active {
+  transition-duration: 90ms, 150ms, 150ms, 150ms;
+  transition-timing-function: var(--apple-ease-press);
+  transform: translateY(-1px) scale(0.976);
+}
+
+/* CoverCard image: silky fluid zoom instead of linear 300ms ease-out */
+html:not([data-reduced-motion]) .player-shell main .cover-card-image {
+  transition:
+    transform 560ms var(--apple-ease-fluid),
+    filter 380ms var(--apple-ease-fluid);
+}
+
+html:not([data-reduced-motion]) .player-shell main .group:hover .cover-card-image {
+  transform: scale(1.065);
+  filter: brightness(0.86);
+}
+
+/* CoverCard floating play badge: staggered 35ms + bouncy spring pop */
+html:not([data-reduced-motion]) .player-shell main [data-cover-action] {
+  transform: translateY(8px) scale(0.76);
+  transition:
+    opacity 260ms var(--apple-ease-fluid),
+    transform 480ms var(--apple-spring-bouncy) 35ms,
+    background-color 220ms var(--apple-ease-fluid),
+    box-shadow 260ms var(--apple-ease-fluid);
+}
+
+html:not([data-reduced-motion]) .player-shell main [data-cover-action].right-2 {
+  backdrop-filter: blur(12px) saturate(1.6);
+}
+
+html:not([data-reduced-motion]) .player-shell main .group:hover [data-cover-action] {
+  transform: translateY(0) scale(1);
+}
+
+html:not([data-reduced-motion]) .player-shell main .group:hover [data-cover-action].right-2 {
+  box-shadow: 0 8px 20px -4px rgb(0 0 0 / 0.28);
+}
+
+html:not([data-reduced-motion]) .player-shell main [data-cover-action].right-2:hover {
+  transform: translateY(0) scale(1.1);
+}
+
+/* Keep shared cover view-transition snapshot undistorted */
+html[data-cover-transition] .player-shell main .cover-card-image[data-cover-shared] {
+  transform: none !important;
+  filter: none !important;
+  transition: none !important;
+}
+
+/* Upgrade main-page cover shared flight (does NOT touch fullscreen player transition) */
+html[data-cover-transition]::view-transition-group(detail-cover) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--apple-ease-fluid);
+}
+
+/* --- 2.4 SongList Rows (120Hz Virtual-List Friendly GPU-Only Motion) --- */
+html:not([data-reduced-motion]) .player-shell main [data-song-item] {
+  transition:
+    transform 360ms var(--apple-spring-snappy),
+    background-color 200ms var(--apple-ease-fluid),
+    border-color 220ms var(--apple-ease-fluid);
+}
+
+html:not([data-reduced-motion]) .player-shell main [data-song-item]:hover {
+  border-color: var(--glass-border-hover);
+}
+
+html:not([data-reduced-motion]) .player-shell main [data-song-item]:active {
+  transition-duration: 80ms, 120ms, 120ms;
+  transition-timing-function: var(--apple-ease-press);
+  transform: scale(0.992);
+}
+
+html:not([data-reduced-motion]) .player-shell main [data-song-item] img {
+  transition: transform 420ms var(--apple-spring-smooth);
+}
+
+html:not([data-reduced-motion]) .player-shell main [data-song-item]:hover img {
+  transform: scale(1.055);
+}
+
+/* --- 2.5 Tabs Sliding Indicator & Switches (iOS Segmented / Toggle Physics) --- */
+html:not([data-reduced-motion])
+  :is(.player-shell, [data-dialog-content]:not(.text-cover))
+  [role="tablist"]
+  > div.pointer-events-none {
+  transition:
+    left 420ms var(--apple-spring-snappy),
+    width 420ms var(--apple-spring-snappy),
+    transform 420ms var(--apple-spring-snappy);
+}
+
+html:not([data-reduced-motion])
+  :is(.player-shell, [data-dialog-content]:not(.text-cover))
+  button[role="switch"]
+  > span {
+  transition:
+    transform 400ms var(--apple-spring-snappy),
+    width 240ms var(--apple-ease-fluid);
+}
+
+/* --- 2.6 Main-Page Popovers, Dropdown Menus, Context Menus & Dialogs --- */
+html:not([data-reduced-motion]) [data-dialog-content]:not(.text-cover)[data-state="open"] {
+  animation: apple-dialog-in 440ms var(--apple-spring-smooth) both;
+}
+
+html:not([data-reduced-motion]) [data-dialog-content]:not(.text-cover)[data-state="closed"] {
+  animation: apple-dialog-out 170ms var(--apple-ease-exit) both;
+}
+
+html:not([data-reduced-motion])
+  [data-dialog-content]:not(.text-cover)[class*="animate-dialog-in-top"][data-state="open"] {
+  animation: apple-dialog-in-top 440ms var(--apple-spring-smooth) both;
+}
+
+html:not([data-reduced-motion])
+  [data-dialog-content]:not(.text-cover)[class*="animate-dialog-out-top"][data-state="closed"] {
+  animation: apple-dialog-out-top 170ms var(--apple-ease-exit) both;
+}
+
+html:not([data-reduced-motion]) [data-dialog-overlay][data-state="open"] {
+  animation: apple-overlay-in 320ms var(--apple-ease-fluid) both;
+}
+
+html:not([data-reduced-motion]) [data-dialog-overlay][data-state="closed"] {
+  animation: apple-overlay-out 170ms var(--apple-ease-exit) both;
+}
+
+html:not([data-reduced-motion])
+  :is([role="menu"], [data-reka-popper-content-wrapper] > div):not(.text-cover)[data-state="open"] {
+  transform-origin: var(--reka-popper-transform-origin, center top);
+  animation: apple-popover-in-down 380ms var(--apple-spring-snappy) both;
+}
+
+html:not([data-reduced-motion])
+  :is([role="menu"], [data-reka-popper-content-wrapper] > div):not(
+    .text-cover
+  )[data-side="top"][data-state="open"] {
+  transform-origin: var(--reka-popper-transform-origin, center bottom);
+  animation: apple-popover-in-up 380ms var(--apple-spring-snappy) both;
+}
+
+html:not([data-reduced-motion])
+  :is([role="menu"], [data-reka-popper-content-wrapper] > div):not(
+    .text-cover
+  )[data-state="closed"] {
+  transform-origin: var(--reka-popper-transform-origin, center top);
+  animation: apple-popover-out 140ms var(--apple-ease-exit) both;
+}
+
+html:not([data-reduced-motion]) [role="menuitem"] {
+  transition:
+    background-color 160ms var(--apple-ease-fluid),
+    transform 320ms var(--apple-spring-snappy);
+}
+
+html:not([data-reduced-motion]) [role="menuitem"]:active {
+  transition-duration: 75ms;
+  transform: scale(0.975);
+}
+
+@keyframes apple-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 12px)) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes apple-dialog-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 6px)) scale(0.96);
+  }
+}
+
+@keyframes apple-dialog-in-top {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes apple-dialog-out-top {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.96);
+  }
+}
+
+@keyframes apple-overlay-in {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(8px) saturate(1.15);
+  }
+}
+
+@keyframes apple-overlay-out {
+  from {
+    opacity: 1;
+    backdrop-filter: blur(8px) saturate(1.15);
+  }
+  to {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+}
+
+@keyframes apple-popover-in-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes apple-popover-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes apple-popover-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* --- 2.7 Main Content Route Transitions: Weighted Apple Spatial Depth --- */
+/* Full-height pages scroll internally (SongList/CoverList); clip outer <main> so route
+   transforms can never spawn a transient vertical scrollbar that squeezes layout width. */
+.player-shell > div > main:has(> .h-full) {
+  overflow-y: clip;
+}
+
+html:not([data-reduced-motion]) .player-shell .route-fade-enter-active {
+  transform-origin: 50% 0%;
+  transition:
+    opacity 300ms var(--apple-ease-fluid),
+    transform 360ms var(--apple-ease-fluid);
+}
+
+html:not([data-reduced-motion]) .player-shell .route-fade-leave-active {
+  transform-origin: 50% 0%;
+  transition:
+    opacity 120ms var(--apple-ease-exit),
+    transform 120ms var(--apple-ease-exit);
+}
+
+/* Keep bottom edge strictly <= 100% height (6px + 0.985*H < H for all H >= 400px) so
+   min-h-full pages (Home/Stats) never flash a phantom scrollbar either. */
+html:not([data-reduced-motion]) .player-shell .route-fade-enter-from {
+  opacity: 0;
+  transform: translateY(6px) scale(0.985);
+}
+
+html:not([data-reduced-motion]) .player-shell .route-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.992);
+}
+
+html:not([data-reduced-motion]) .player-shell .route-slide-enter-active {
+  transition:
+    transform 400ms var(--apple-ease-fluid),
+    opacity 300ms var(--apple-ease-fluid);
+}
+
+html:not([data-reduced-motion]) .player-shell .route-slide-leave-active {
+  transition:
+    transform 140ms var(--apple-ease-exit),
+    opacity 130ms var(--apple-ease-exit);
+}
+
+html:not([data-reduced-motion]) .player-shell .route-slide-enter-from {
+  opacity: 0;
+  transform: translateX(16px);
+}
+
+html:not([data-reduced-motion]) .player-shell .route-slide-leave-to {
+  opacity: 0;
+  transform: translateX(-10px);
+}
+
+html:not([data-reduced-motion]) .player-shell .route-zoom-enter-active {
+  transition:
+    transform 420ms var(--apple-spring-smooth),
+    opacity 280ms var(--apple-ease-fluid);
+}
+
+html:not([data-reduced-motion]) .player-shell .route-zoom-leave-active {
+  transition:
+    transform 140ms var(--apple-ease-exit),
+    opacity 130ms var(--apple-ease-exit);
+}
+
+html:not([data-reduced-motion]) .player-shell .route-zoom-enter-from {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+html:not([data-reduced-motion]) .player-shell .route-zoom-leave-to {
+  opacity: 0;
+  transform: scale(0.985);
+}
+
+/* Bottom player bar wrapper glide (sidebar expand/collapse) */
+html:not([data-reduced-motion]) #app > div.fixed.bottom-0 {
+  transition:
+    left 460ms var(--apple-ease-fluid),
+    transform 460ms var(--apple-spring-smooth);
+}
+
+/* ============================================================================
+ * 3. Reduced Motion Safety Fallback
+ * ============================================================================ */
+html[data-reduced-motion] {
+  :is(.player-shell, #app footer, [data-dialog-content]:not(.text-cover))
+    :is(.s-button, [data-menu-key], [data-song-item], [data-cover-action]) {
+    transform: none !important;
+    animation: none !important;
+  }
+
+  [data-dialog-overlay] {
+    backdrop-filter: none !important;
+  }
+}

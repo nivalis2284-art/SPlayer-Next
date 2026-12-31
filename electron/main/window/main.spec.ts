@@ -152,6 +152,24 @@ describe("主窗口启动交接", () => {
     await expect(shown).rejects.toThrow("主窗口已关闭");
     expect(mocks.main.show).not.toHaveBeenCalled();
   });
+
+  it("Windows 11 22H2+ 主窗口启用原生 Acrylic 材质与透明底色", async () => {
+    const service = await import("./main");
+    service.createMainWindow();
+    const options = mocks.createWindow.mock.calls.at(-1)?.[0];
+    const winBuild =
+      process.platform === "win32" ? Number((await import("os")).release().split(".")[2] ?? 0) : 0;
+    if (winBuild >= 22621) {
+      expect(options).toEqual(
+        expect.objectContaining({
+          backgroundColor: "#00000000",
+          backgroundMaterial: "acrylic",
+        }),
+      );
+    } else {
+      expect(options).not.toHaveProperty("backgroundMaterial");
+    }
+  });
 });
 
 it("macOS 全屏隐藏等待退出全屏事件，避免留下黑色空间", async () => {

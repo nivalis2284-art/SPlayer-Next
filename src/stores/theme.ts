@@ -82,6 +82,7 @@ export const useThemeStore = defineStore(
         : generatePalette(effectiveColor.value, isDark.value, effectiveGlobalTint.value);
       applyThemeToDOM(palette, coverColor.value, isDark.value);
       document.documentElement.dataset.appearanceStyle = effectiveStyle.value;
+      window.api?.theme?.setNativeSource?.(mode.value);
     };
 
     /** 循环切换主题模式 */
@@ -137,8 +138,9 @@ export const useThemeStore = defineStore(
         },
       );
       // 影响渲染的值变化
-      watch([isDark, effectiveColor, source, effectiveGlobalTint, coverColor, effectiveStyle], () =>
-        apply(),
+      watch(
+        [mode, isDark, effectiveColor, source, effectiveGlobalTint, coverColor, effectiveStyle],
+        () => apply(),
       );
     };
 

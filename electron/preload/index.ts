@@ -710,6 +710,9 @@ const api = {
       ipcRenderer.invoke("theme:pickBackgroundImage"),
     // 清空已缓存的背景图
     clearBackgroundImages: (): Promise<void> => ipcRenderer.invoke("theme:clearBackgroundImages"),
+    // 同步原生窗口主题来源，确保 Win11 Acrylic 材质随浅色/深色主题切换
+    setNativeSource: (source: "light" | "dark" | "system"): void =>
+      ipcRenderer.send("theme:setNativeSource", source),
   },
   cache: {
     // 各类别占用统计

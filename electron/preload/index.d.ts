@@ -96,6 +96,7 @@ declare global {
       theme: {
         pickBackgroundImage: () => Promise<string | null>;
         clearBackgroundImages: () => Promise<void>;
+        setNativeSource: (source: "light" | "dark" | "system") => void;
       };
       cache: {
         getStats: () => Promise<{ id: string; kind: "file" | "db"; path: string; size: number }[]>;

@@ -1,5 +1,6 @@
 import "virtual:uno.css";
 import "@/styles/global.css";
+import "@/styles/custom-theme.css";
 
 import piniaPersistedstate from "pinia-plugin-persistedstate";
 import App from "./App.vue";

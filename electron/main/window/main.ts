@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, shell } from "electron";
+import { release } from "os";
 import { join } from "path";
 import { is } from "@electron-toolkit/utils";
 import { createWindow } from "./create";
@@ -33,6 +34,8 @@ export const createMainWindow = (): BrowserWindow => {
   const legacyState = remember ? store.get("windowStates.main") : undefined;
 
   const borderlessWindow = store.get("system.borderlessWindow") ?? true;
+  const winBuild = process.platform === "win32" ? Number(release().split(".")[2] ?? 0) : 0;
+  const useWin11Acrylic = winBuild >= 22621;
 
   mainWindow = createWindow({
     width: legacyState?.width ?? 1280,
@@ -42,6 +45,9 @@ export const createMainWindow = (): BrowserWindow => {
     // 位置、尺寸与最大化状态
     ...(remember ? { name: "main-window", windowStatePersistence: true } : {}),
     frame: !borderlessWindow,
+    ...(useWin11Acrylic
+      ? { backgroundColor: "#00000000", backgroundMaterial: "acrylic" as const }
+      : {}),
     webPreferences: {
       partition: MAIN_PARTITION,
       webgl: true,
