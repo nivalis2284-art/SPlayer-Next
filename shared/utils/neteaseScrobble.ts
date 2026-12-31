@@ -8,6 +8,8 @@ export interface NeteaseScrobbleTrack {
   resourceType: "song" | "dj";
   title: string;
   durationSec: number;
+  sourceId?: string;
+  sourceType?: NeteaseScrobbleSourceType;
   ncbl?: {
     sourceid: string;
     sourceType: NeteaseScrobbleSourceType;
@@ -19,11 +21,11 @@ export interface NeteaseScrobbleTrack {
 }
 
 /**
- * 按协议提取日志元数据，网页模式不保留桌面协议的额外字段
+ * 按协议提取日志元数据，保留曲目来源标识用于播放日志上报
  * @param track - 当前播放曲目
  * @param context - 播放来源上下文
  * @param durationMs - 引擎确认后的时长
- * @param mode - 上报协议，默认为网页日志
+ * @param mode - 上报协议，默认为日志接口
  * @returns 平台资源的轻量日志信息，其余来源返回 null
  */
 export const toNeteaseScrobbleTrack = (
@@ -34,20 +36,11 @@ export const toNeteaseScrobbleTrack = (
 ): NeteaseScrobbleTrack | null => {
   if (!track || track.source !== "netease" || !/^[1-9]\d*$/.test(track.id)) return null;
   const voiceId = track.extId && /^[1-9]\d*$/.test(track.extId) ? track.extId : undefined;
-  const meta: NeteaseScrobbleTrack = {
-    id: voiceId ?? track.id,
-    resourceType: voiceId ? "dj" : "song",
-    title: track.title,
-    durationSec: Math.round(durationMs / 1000),
-  };
-  if (mode !== "ncbl") return meta;
-
   const neteaseContext =
     context?.provider === "netease" && context.originType !== "page" ? context : undefined;
   const contextId = neteaseContext?.originId;
   const sourceId = contextId && /^[1-9]\d*$/.test(contextId) ? contextId : undefined;
   const radioId = track.album?.id;
-  const bitrate = track.quality?.bitRate ?? 320;
   let sourceType: NeteaseScrobbleSourceType = "song";
   if (voiceId) sourceType = "radio";
   else if (sourceId) {
@@ -55,13 +48,23 @@ export const toNeteaseScrobbleTrack = (
     if (origin === "playlist") sourceType = "list";
     else if (origin === "album" || origin === "artist" || origin === "radio") sourceType = origin;
   }
+  const resolvedSourceId =
+    sourceId ?? (voiceId && radioId && /^[1-9]\d*$/.test(radioId) ? radioId : undefined);
+  const meta: NeteaseScrobbleTrack = {
+    id: voiceId ?? track.id,
+    resourceType: voiceId ? "dj" : "song",
+    title: track.title,
+    durationSec: Math.round(durationMs / 1000),
+    ...(resolvedSourceId ? { sourceId: resolvedSourceId } : {}),
+    sourceType,
+  };
+  if (mode !== "ncbl") return meta;
+
+  const bitrate = track.quality?.bitRate ?? 320;
   return {
     ...meta,
     ncbl: {
-      sourceid:
-        sourceId ??
-        (voiceId && radioId && /^[1-9]\d*$/.test(radioId) ? radioId : undefined) ??
-        meta.id,
+      sourceid: resolvedSourceId ?? meta.id,
       sourceType,
       artist: track.artists.map((artist) => artist.name).join(" / "),
       bitrate: bitrate > 10000 ? Math.round(bitrate / 1000) : Math.round(bitrate),

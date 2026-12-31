@@ -17,35 +17,50 @@ const MAX_PENDING_REPORTS = 16;
 let pendingReports = 0;
 let current: PlaybackRound | null = null;
 let isPlaying = false;
+let naturalEnd = false;
 
 /**
- * 轮次固定使用开始时选择的协议，网页发送两个动作，NCBL 在结算时上传
+ * 轮次固定使用开始时选择的协议，日志接口发送开始与结束两个动作，NCBL 在结算时上传
  * @param round - 本轮轻量曲目信息与所属账号
  * @param action - 本轮开始或结束动作
  * @param playedMs - 结束时累计的实际播放毫秒数
+ * @param end - 结束原因（自然结束或已听过半记为 playend）
  */
-const report = (round: PlaybackRound, action: "startPlay" | "play", playedMs = 0): void => {
-  if (round.mode === "ncbl" && action === "startPlay") return;
+const report = (
+  round: PlaybackRound,
+  action: "startplay" | "play",
+  playedMs = 0,
+  end: "playend" | "interrupt" = "playend",
+): void => {
+  if (round.mode === "ncbl" && action === "startplay") return;
   if (pendingReports >= MAX_PENDING_REPORTS) {
     neteaseLog.warn("播放日志任务过多，本次上报已跳过");
     return;
   }
   pendingReports++;
+  const playedSec = Math.round(playedMs / 1000);
   void callNetease(round.mode === "ncbl" ? "scrobble_v1" : "scrobble", {
     id: round.track.id,
     resourceType: round.track.resourceType,
     ...(round.mode === "ncbl"
       ? { ...round.track.ncbl, name: round.track.title, total: round.track.durationSec }
-      : { action }),
+      : {
+          action,
+          ...(round.track.sourceId ? { sourceId: round.track.sourceId } : {}),
+          ...(round.track.sourceType ? { source: round.track.sourceType } : {}),
+          ...(action === "play" ? { end } : {}),
+        }),
     cookie: { ...getNeteaseCookies() },
-    ...(action === "play" ? { time: Math.round(playedMs / 1000) } : {}),
+    ...(action === "play" ? { time: playedSec } : {}),
   })
     .then((response) => {
       if (Number(response.body?.code) !== 200 && response.body?.data !== "success")
         throw new Error(String(response.body?.msg || "播放日志上报失败"));
-      neteaseLog.debug(`播放日志(${action}): ${round.track.title}`);
+      neteaseLog.info(
+        `播放日志(${round.mode}/${action}): ${round.track.title} [id=${round.track.id}${action === "play" ? ` time=${playedSec}s end=${end}` : ""}] code=${response.body?.code ?? response.status}`,
+      );
     })
-    .catch((error) => neteaseLog.warn(`播放日志上报失败(${action}):`, error))
+    .catch((error) => neteaseLog.warn(`播放日志上报失败(${round.mode}/${action}):`, error))
     .finally(() => {
       pendingReports--;
     });
@@ -67,13 +82,18 @@ const canReport = (round: PlaybackRound): boolean =>
 const begin = (): void => {
   if (!current || current.started || !canReport(current)) return;
   current.started = true;
-  report(current, "startPlay");
+  report(current, "startplay");
 };
 
 const progress = createPlayProgress<PlaybackRound>({
   onSettle: (round, playedMs) => {
-    if (round.started && canReport(round) && Math.round(playedMs / 1000) > 0)
-      report(round, "play", playedMs);
+    const playedSec = Math.round(playedMs / 1000);
+    if (round.started && canReport(round) && playedSec > 0) {
+      const completed =
+        naturalEnd ||
+        (round.track.durationSec > 0 && playedSec >= Math.min(round.track.durationSec / 2, 120));
+      report(round, "play", playedMs, completed ? "playend" : "interrupt");
+    }
   },
 });
 
@@ -122,7 +142,12 @@ export const onPosition = (_positionMs: number): void => {
 /** 自然结束先结算，保留一份轻量元数据供明确的单曲重播通知使用 */
 export const onEnded = (): void => {
   isPlaying = false;
-  progress.end();
+  naturalEnd = true;
+  try {
+    progress.end();
+  } finally {
+    naturalEnd = false;
+  }
 };
 
 /** 单曲循环不重新解码，重播通知为当前曲目开启新的计时轮次 */

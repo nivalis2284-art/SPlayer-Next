@@ -9,30 +9,39 @@ const track: Track = {
   artists: [{ name: "测试" }],
   duration: 180000,
 };
-describe("网页日志的轻量资源信息", () => {
-  it("歌曲仅提取标识、类型、标题和引擎时长", () => {
+describe("播放日志的轻量资源信息", () => {
+  it("歌曲提取标识、类型、标题、默认来源和引擎时长", () => {
     assert.deepEqual(toNeteaseScrobbleTrack(track, undefined, 236200), {
       id: "123",
       resourceType: "song",
       title: "测试歌曲",
       durationSec: 236,
+      sourceType: "song",
     });
   });
-  it("播客声音使用节目资源标识和类型", () => {
+  it("播客声音使用节目资源标识和电台来源类型", () => {
     assert.deepEqual(toNeteaseScrobbleTrack({ ...track, extId: "3081133072" }, undefined, 10000), {
       id: "3081133072",
       resourceType: "dj",
       title: "测试歌曲",
       durationSec: 10,
+      sourceType: "radio",
     });
   });
-  it("来源上下文不产生官方网页未携带的来源字段", () => {
+  it("歌单上下文在默认日志模式也保留 sourceId 与 list 来源", () => {
     const result = toNeteaseScrobbleTrack(
       track,
       { provider: "netease", originType: "playlist", originId: "456" },
       180000,
     );
-    assert.deepEqual(result, toNeteaseScrobbleTrack(track, undefined, 180000));
+    assert.deepEqual(result, {
+      id: "123",
+      resourceType: "song",
+      title: "测试歌曲",
+      durationSec: 180,
+      sourceId: "456",
+      sourceType: "list",
+    });
   });
   it("NCBL 保留曲目来源和音质，播客使用电台来源", () => {
     const context = { provider: "netease", originType: "playlist", originId: "456" } as const;
