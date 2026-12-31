@@ -60,6 +60,10 @@ export const useStatusStore = defineStore(
     const heartMode = ref(false);
     /** 私人 FM 模式 */
     const fmMode = ref(false);
+    /** 单曲相似歌曲自动连播 */
+    const similarAutoplay = ref(false);
+    /** 相似歌曲续推加载状态 */
+    const similarAutoplayLoading = ref(false);
     /** 私人 FM 选项偏好 */
     const fmOptions = ref<PersonalFmOptions>({ mode: "DEFAULT" });
     /** 播放速度（0.5 ~ 2.0） */
@@ -173,6 +177,8 @@ export const useStatusStore = defineStore(
       heartMode,
       fmMode,
       fmOptions,
+      similarAutoplay,
+      similarAutoplayLoading,
       speed,
       pitch,
       pitchSync,
@@ -201,6 +207,7 @@ export const useStatusStore = defineStore(
         "repeatMode",
         "shuffleMode",
         "heartMode",
+        "similarAutoplay",
         "fmOptions",
         "volume",
         "position",

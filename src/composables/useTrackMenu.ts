@@ -27,6 +27,7 @@ import IconSearch from "~icons/lucide/search";
 import IconMessageCircle from "~icons/lucide/message-circle";
 import IconMoreHorizontal from "~icons/lucide/more-horizontal";
 import IconPuzzle from "~icons/lucide/puzzle";
+import IconInfinity from "~icons/lucide/infinity";
 
 export interface TrackMenuOptions {
   /** 集合类型 */
@@ -35,6 +36,8 @@ export interface TrackMenuOptions {
   canRemove?: boolean;
   /** 隐藏播放相关菜单项 */
   hidePlayActions?: boolean;
+  /** 是否展示“开启相似歌曲连播”（仅主页面使用，不影响全屏播放器） */
+  showSimilarAutoplay?: boolean;
   /** 播放来源上下文 */
   playbackContext?: Ref<PlaybackContext | undefined>;
   /** 添加到歌单 */
@@ -88,6 +91,12 @@ export const useTrackMenu = (
         label: t("songList.context.playNext"),
         icon: markRaw(IconListEnd),
         show: showPlay,
+      },
+      {
+        key: "similarAutoplay",
+        label: t("songList.context.similarAutoplay"),
+        icon: markRaw(IconInfinity),
+        show: !!options.showSimilarAutoplay && source === "netease",
       },
       {
         key: "addToPlaylist",
@@ -256,6 +265,9 @@ export const useTrackMenu = (
       case "playNext":
         player.insertToQueue(current, undefined, options.playbackContext?.value);
         toast.success(t("songList.toast.addedToNext"));
+        break;
+      case "similarAutoplay":
+        void player.playSimilarFrom(current);
         break;
       case "addToPlaylist":
         options.onAddToPlaylist?.(current);

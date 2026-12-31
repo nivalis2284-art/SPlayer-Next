@@ -526,6 +526,15 @@
       "already": "已处于心动模式",
       "failed": "心动模式开启失败，请稍后重试"
     },
+    "similarAutoplay": {
+      "title": "相似歌曲连播",
+      "on": "已开启相似歌曲自动连播",
+      "off": "已关闭相似歌曲自动连播",
+      "started": "已开启相似歌曲无限连播",
+      "neteaseOnly": "当前仅支持网易云音乐曲目开启相似连播",
+      "tooltipOn": "相似歌曲自动连播（已开启）",
+      "tooltipOff": "开启相似歌曲自动连播"
+    },
     "fm": {
       "needLogin": "登录后才能使用私人 FM",
       "loading": "正在开启私人 FM…",
@@ -620,6 +629,7 @@
     "context": {
       "play": "播放",
       "playNext": "下一首播放",
+      "similarAutoplay": "开启相似歌曲连播",
       "showInExplorer": "打开文件位置",
       "copyFile": "复制歌曲文件",
       "copyPath": "复制文件路径",
@@ -1795,7 +1805,9 @@
       "label": "外观风格",
       "description": "应用主背景的呈现方式",
       "solid": "纯色背景",
-      "image": "自定义图片"
+      "image": "自定义图片",
+      "mica": "Win11 云母（透壁纸）",
+      "acrylic": "Win11 毛玻璃（透窗口）"
     },
     "backgroundImage": {
       "label": "背景图片",

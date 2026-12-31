@@ -22,6 +22,7 @@ import { useHistoryStore } from "@/stores/history";
 import { useLibraryStore } from "@/stores/library";
 import * as queue from "@/stores/queue";
 import * as fm from "./fm";
+import * as autoplay from "./autoplay";
 import * as playback from "@/services/playback";
 import * as lyricLoader from "@/services/lyric/loader";
 import * as coverLoader from "@/services/coverLoader";
@@ -456,7 +457,9 @@ const loadTrack = async (
     if (loaded.status === "loaded") {
       void useHistoryStore().record(track);
       if (loaded.source.cacheRequest) cacheScheduler.schedule(track.id, loaded.source.cacheRequest);
+      autoplay.markSeen([track]);
       scheduleNextTrackPreload();
+      void refillSimilarAutoplay();
       return;
     }
     if (loaded.status === "unresolved") {
@@ -932,6 +935,7 @@ export const playFrom = async (
     startIndex ?? (status.shuffleMode === "on" ? Math.floor(Math.random() * items.length) : 0);
   const idx = Math.max(0, Math.min(start, items.length - 1));
   const isSameTrack = media.track?.id === items[idx]?.id;
+  autoplay.setAnchor(items[idx]);
   queue.setQueue(items, context);
   status.playIndex = idx;
   if (status.shuffleMode === "on") {
@@ -1072,6 +1076,14 @@ export const nextTrack = async (autoPlay = true): Promise<void> => {
   if (queue.queueLength.value === 0) return;
   // 到末尾了
   if (status.playIndex >= queue.queueLength.value - 1) {
+    if (status.similarAutoplay && !status.heartMode) {
+      const added = await refillSimilarAutoplay(true);
+      if (added > 0 && status.playIndex < queue.queueLength.value - 1) {
+        status.playIndex++;
+        await loadTrack(status.currentTrack, status.currentPlaybackContext, autoPlay);
+        return;
+      }
+    }
     if (status.shuffleMode === "on" && queue.queueLength.value > 1) {
       // 重新洗牌产生新顺序，当前歌在 index 0，从 1 开始避免重复
       queue.shuffleQueue(status.playIndex);
@@ -1083,6 +1095,95 @@ export const nextTrack = async (autoPlay = true): Promise<void> => {
     status.playIndex++;
   }
   await loadTrack(status.currentTrack, status.currentPlaybackContext, autoPlay);
+};
+
+/**
+ * 相似歌曲自动连播续推：队列剩余曲目不足阈值（或强制续推）时追加相似曲并触发预载
+ * @param force - 是否无视剩余数量阈值立即拉取
+ * @returns 实际追加曲目数
+ */
+const refillSimilarAutoplay = async (force = false): Promise<number> => {
+  const status = useStatusStore();
+  if (!status.similarAutoplay || status.fmMode || status.heartMode) return 0;
+  if (!force && status.repeatMode === "one") return 0;
+  const remaining = queue.queueLength.value - 1 - status.playIndex;
+  if (!force && remaining > autoplay.AUTOPLAY_PREFETCH_THRESHOLD) return 0;
+  const current = status.currentTrack ?? useMediaStore().track;
+  status.similarAutoplayLoading = true;
+  try {
+    const fresh = await autoplay.fetchNextSimilarBatch(queue.queue.value, current);
+    if (!status.similarAutoplay || status.fmMode || status.heartMode || fresh.length === 0) {
+      return 0;
+    }
+    queue.insertManyToQueue(fresh, queue.queueLength.value, {
+      provider: "netease",
+      originId: current?.id ?? "similar",
+      originType: "radio",
+      originName: i18n.global.t("player.similarAutoplay.title"),
+    });
+    scheduleNextTrackPreload();
+    return fresh.length;
+  } finally {
+    status.similarAutoplayLoading = false;
+  }
+};
+
+/**
+ * 设置单曲相似歌曲自动连播开关
+ * @param enabled - 是否开启
+ */
+export const setSimilarAutoplay = async (enabled: boolean): Promise<void> => {
+  const status = useStatusStore();
+  if (status.similarAutoplay === enabled) return;
+  status.similarAutoplay = enabled;
+  if (!enabled) {
+    toast.info(i18n.global.t("player.similarAutoplay.off"), { icon: false });
+    return;
+  }
+  // 退出互斥模式，确保续推生效
+  status.fmMode = false;
+  status.heartMode = false;
+  if (status.repeatMode === "one") {
+    status.repeatMode = "list";
+    syncPlayMode();
+  }
+  const current = status.currentTrack ?? useMediaStore().track;
+  autoplay.setAnchor(current);
+  toast.success(i18n.global.t("player.similarAutoplay.on"));
+  await refillSimilarAutoplay();
+};
+
+/** 切换单曲相似歌曲自动连播 */
+export const toggleSimilarAutoplay = (): Promise<void> =>
+  setSimilarAutoplay(!useStatusStore().similarAutoplay);
+
+/**
+ * 以指定网易云单曲为种子立即开启相似歌曲无限连播
+ * @param seed - 种子歌曲
+ */
+export const playSimilarFrom = async (seed: Track): Promise<void> => {
+  if (seed.source !== "netease") {
+    toast.warning(i18n.global.t("player.similarAutoplay.neteaseOnly"));
+    return;
+  }
+  const status = useStatusStore();
+  status.fmMode = false;
+  status.heartMode = false;
+  status.shuffleMode = "off";
+  if (status.repeatMode === "one") status.repeatMode = "list";
+  status.similarAutoplay = true;
+  syncPlayMode();
+  autoplay.setAnchor(seed);
+  queue.setQueue([seed], {
+    provider: "netease",
+    originId: seed.id,
+    originType: "radio",
+    originName: i18n.global.t("player.similarAutoplay.title"),
+  });
+  status.playIndex = 0;
+  toast.success(i18n.global.t("player.similarAutoplay.started"));
+  await loadTrack(seed, status.currentPlaybackContext);
+  void refillSimilarAutoplay(true);
 };
 
 /** 当前曲目是否已提交原生曲目交接 */
@@ -1365,7 +1466,9 @@ export const removeFromQueue = async (index: number): Promise<void> => {
     // 索引越界则回到首位
     if (status.playIndex >= queue.queueLength.value) status.playIndex = 0;
     await loadTrack(status.currentTrack, status.currentPlaybackContext);
+    return;
   }
+  void refillSimilarAutoplay();
 };
 
 /**
@@ -1460,6 +1563,7 @@ export const playNow = async (item: Track, context?: PlaybackContext): Promise<v
   }
   // 退出 FM
   status.fmMode = false;
+  autoplay.setAnchor(item);
   status.playIndex = insertToQueue(item, undefined, context);
   await loadTrack(item, context);
 };

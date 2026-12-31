@@ -55,6 +55,7 @@ import song_detail from "./song_detail";
 import song_url from "./song_url";
 import song_download_url from "./song_download_url";
 import song_simi_get from "./song_simi_get";
+import simi_song from "./simi_song";
 import song_wiki_info from "./song_wiki_info";
 import song_dynamic_cover from "./song_dynamic_cover";
 import playmode_intelligence from "./playmode_intelligence";
@@ -146,6 +147,7 @@ export const modules: Record<string, NeteaseModule> = {
   song_url_v1: song_url,
   song_download_url,
   song_simi_get,
+  simi_song,
   song_wiki_info,
   song_dynamic_cover,
   playmode_intelligence,

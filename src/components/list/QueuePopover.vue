@@ -60,6 +60,26 @@ const onClear = (): void => {
         </span>
       </div>
       <div class="shrink-0 flex items-center gap-0.5">
+        <STooltip
+          :content="
+            statusStore.similarAutoplay
+              ? t('player.similarAutoplay.tooltipOn')
+              : t('player.similarAutoplay.tooltipOff')
+          "
+          side="top"
+        >
+          <SButton
+            :type="statusStore.similarAutoplay ? 'primary' : 'default'"
+            :variant="statusStore.similarAutoplay ? 'secondary' : 'ghost'"
+            circle
+            size="small"
+            :loading="statusStore.similarAutoplayLoading"
+            :disabled="statusStore.fmMode"
+            @click="player.toggleSimilarAutoplay()"
+          >
+            <template #icon><IconLucideInfinity /></template>
+          </SButton>
+        </STooltip>
         <SButton
           variant="ghost"
           circle

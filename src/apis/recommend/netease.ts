@@ -51,6 +51,39 @@ export const submitFmTrash = async (songId: string, playedSec?: number): Promise
   });
 };
 
+/**
+ * 获取单曲协同过滤相似歌曲（/api/v1/discovery/simiSong）
+ * @param songId - 种子歌曲 id
+ */
+export const fetchSimilarSongs = async (songId: string): Promise<Track[]> => {
+  const body = await neteaseApi.simi_song<{ songs?: NeteaseSong[] }>({ id: songId, limit: 10 });
+  return songsToTracks(body?.songs ?? []);
+};
+
+interface ToolbarSimilarResource {
+  resourceId?: string | number;
+  extraMap?: { songId?: string | number };
+}
+
+/**
+ * 获取网易云底栏单曲电台推荐（song_simi_get，按标签/语种/配器动态推新）
+ * @param songId - 种子歌曲 id
+ */
+export const fetchToolbarSimilarSongs = async (songId: string): Promise<Track[]> => {
+  const body = await neteaseApi.song_simi_get<{
+    data?: { commonResourceList?: ToolbarSimilarResource[] };
+  }>({ id: songId });
+  const ids = (body?.data?.commonResourceList ?? [])
+    .map((item) => item.extraMap?.songId ?? item.resourceId)
+    .filter(
+      (id): id is string | number => id !== undefined && id !== null && String(id).trim() !== "",
+    )
+    .map(String);
+  if (ids.length === 0) return [];
+  const detail = await neteaseApi.song_detail<{ songs?: NeteaseSong[] }>({ ids: ids.join(",") });
+  return songsToTracks(detail?.songs ?? []);
+};
+
 /** 首页推荐区块展示数 */
 const HOME_GRID_LIMIT = 12;
 /** personalized 拉取数 */
